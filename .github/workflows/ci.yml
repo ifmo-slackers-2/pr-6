@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: latest
+      - name: buf lint
+        uses: bufbuild/buf-action@v1
+        with:
+          setup_only: true
+      - run: buf lint
+
+  tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: pr6
+          POSTGRES_USER: pr6
+          POSTGRES_PASSWORD: pr6
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U pr6 -d pr6"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build
+        run: make build
+      - name: Unit
+        run: make test-unit
+      - name: API
+        run: make test-api
+      - name: Contract
+        run: make test-contract
+      - name: System
+        run: make test-system
+      - name: Race detector
+        run: go test -race -count=1 ./...

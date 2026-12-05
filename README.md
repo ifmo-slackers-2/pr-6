@@ -1,5 +1,7 @@
 # ЛР-6. Сервис оценки кредитных заявок
 
+[![CI](https://github.com/ifmo-slackers-2/pr-6/actions/workflows/ci.yml/badge.svg)](https://github.com/ifmo-slackers-2/pr-6/actions/workflows/ci.yml)
+
 Отправляем заявку на `POST /v1/credit-applications/evaluate`. Сервис получает кредитные данные по `applicantId`, рассчитывает решение и записывает его в PostgreSQL. Если отправить заявку повторно с тем же `applicationId`, в истории появится ещё одна запись
 
 ## Запуск
@@ -29,6 +31,10 @@ API доступен на `http://127.0.0.1:8080`. Compose поднимает Po
 make db-up
 make test-system
 ```
+
+## CI
+
+GitHub Actions запускается на каждый PR и push в `main` ([workflow](.github/workflows/ci.yml)). Джоб `lint` гоняет golangci-lint и `buf lint`. Джоб `tests` поднимает PostgreSQL как сервис и по очереди запускает unit, API, contract и system тесты, а в конце весь набор с `-race`
 
 ## Pull requests и TDD
 
