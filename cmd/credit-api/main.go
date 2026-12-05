@@ -13,11 +13,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
-	"github.com/ifmo-slackers-2/pr-6/internal/api/creditevaluation"
-	"github.com/ifmo-slackers-2/pr-6/internal/client/creditscore"
-	"github.com/ifmo-slackers-2/pr-6/internal/repository/evaluationhistory"
-	"github.com/ifmo-slackers-2/pr-6/internal/service/creditdecision"
-	"github.com/ifmo-slackers-2/pr-6/internal/usecase/evaluate"
+	"github.com/ifmo-slackers-2/pr-6/internal/app"
 )
 
 func main() {
@@ -66,10 +62,9 @@ func run() error {
 		}
 	}()
 
-	evaluator := evaluate.New(creditscore.New(conn), creditdecision.Service{}, evaluationhistory.New(db), 2*time.Second)
 	server := &http.Server{
 		Addr:              httpAddr,
-		Handler:           creditevaluation.NewHandler(evaluator),
+		Handler:           app.NewHandler(db, conn),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      10 * time.Second,

@@ -18,12 +18,8 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/ifmo-slackers-2/pr-6/internal/api/creditevaluation"
-	"github.com/ifmo-slackers-2/pr-6/internal/client/creditscore"
+	"github.com/ifmo-slackers-2/pr-6/internal/app"
 	creditscorev1 "github.com/ifmo-slackers-2/pr-6/internal/generated/creditscore/v1"
-	"github.com/ifmo-slackers-2/pr-6/internal/repository/evaluationhistory"
-	"github.com/ifmo-slackers-2/pr-6/internal/service/creditdecision"
-	"github.com/ifmo-slackers-2/pr-6/internal/usecase/evaluate"
 	creditstub "github.com/ifmo-slackers-2/pr-6/pkg/testutil/creditscore"
 )
 
@@ -116,8 +112,7 @@ func openAPI(t *testing.T, db *pgxpool.Pool, score func() (int32, error)) *httpt
 		}, nil
 	})
 
-	useCase := evaluate.New(creditscore.New(conn), creditdecision.Service{}, evaluationhistory.New(db), 2*time.Second)
-	server := httptest.NewServer(creditevaluation.NewHandler(useCase))
+	server := httptest.NewServer(app.NewHandler(db, conn))
 	t.Cleanup(server.Close)
 
 	return server
