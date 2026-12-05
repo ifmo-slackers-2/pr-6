@@ -22,5 +22,13 @@ func New(creditScore CreditScore, decisionService DecisionService, lookupTimeout
 }
 
 func (u *UseCase) Evaluate(ctx context.Context, application models.Application) (models.Result, error) {
-	return models.Result{}, nil
+	lookupCtx, cancel := context.WithTimeout(ctx, u.lookupTimeout)
+	defer cancel()
+
+	info, err := u.creditScore.GetCreditInfo(lookupCtx, application.ApplicantID)
+	if err != nil {
+		return models.Result{}, err
+	}
+
+	return u.decisionService.Evaluate(application, info), nil
 }
