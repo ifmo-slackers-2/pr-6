@@ -1,4 +1,4 @@
-package service_test
+package creditdecision_test
 
 import (
 	"math"
@@ -6,10 +6,11 @@ import (
 	"testing"
 
 	"github.com/ifmo-slackers-2/pr-6/internal/models"
-	"github.com/ifmo-slackers-2/pr-6/internal/service"
+	"github.com/ifmo-slackers-2/pr-6/internal/service/creditdecision"
 )
 
 func TestEvaluate(t *testing.T) {
+	rules := creditdecision.Service{}
 	validApplication := models.Application{
 		ApplicationID:   "application-101",
 		ApplicantID:     "applicant-101",
@@ -96,11 +97,14 @@ func TestEvaluate(t *testing.T) {
 			if tc.change != nil {
 				tc.change(&application, &creditInfo)
 			}
-			got := service.Evaluate(application, creditInfo)
+
+			got := rules.Evaluate(application, creditInfo)
 			wantReasons := slices.Clone(tc.reasons)
 			slices.Sort(wantReasons)
+
 			gotReasons := slices.Clone(got.Reasons)
 			slices.Sort(gotReasons)
+
 			if got.Decision != tc.decision || got.Reasons == nil || !slices.Equal(gotReasons, wantReasons) {
 				t.Fatalf("Evaluate() = %+v, want decision %s and reasons %v", got, tc.decision, tc.reasons)
 			}
@@ -109,11 +113,12 @@ func TestEvaluate(t *testing.T) {
 }
 
 func TestEvaluateIsRepeatable(t *testing.T) {
+	rules := creditdecision.Service{}
 	application := models.Application{Age: 20, MonthlyIncome: 29999, RequestedAmount: 100000}
 	creditInfo := models.CreditInfo{CreditScore: 599, HasOverdueDebt: true}
 
-	first := service.Evaluate(application, creditInfo)
-	second := service.Evaluate(application, creditInfo)
+	first := rules.Evaluate(application, creditInfo)
+	second := rules.Evaluate(application, creditInfo)
 
 	if first.Decision != second.Decision || !slices.Equal(first.Reasons, second.Reasons) {
 		t.Fatalf("same input produced different results: %+v and %+v", first, second)
