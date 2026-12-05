@@ -131,16 +131,25 @@ func TestEvaluationAPI(t *testing.T) {
 		assertError(t, submit(t.Context(), handler, validApplication), http.StatusBadGateway)
 	})
 
-	t.Run("returns_internal_error_when_history_write_fails", func(t *testing.T) {
+	t.Run("enforces_history_write_deadline_and_returns_internal_error", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+
+		requestDeadline, _ := ctx.Deadline()
 		lookup := creditScoreFunc(func(context.Context, string) (models.CreditInfo, error) {
 			return models.CreditInfo{CreditScore: 600}, nil
 		})
-		history := historyFunc(func(context.Context, models.Evaluation) error {
+		history := historyFunc(func(ctx context.Context, _ models.Evaluation) error {
+			deadline, ok := ctx.Deadline()
+			if !ok || !deadline.Before(requestDeadline) {
+				t.Fatal("history write has no dedicated deadline")
+			}
+
 			return context.DeadlineExceeded
 		})
 
 		handler := creditevaluation.NewHandler(evaluate.New(lookup, creditdecision.Service{}, history, time.Second))
-		assertError(t, submit(t.Context(), handler, validApplication), http.StatusInternalServerError)
+		assertError(t, submit(ctx, handler, validApplication), http.StatusInternalServerError)
 	})
 
 	t.Run("passes_explicit_zero_values_to_domain_rules", func(t *testing.T) {

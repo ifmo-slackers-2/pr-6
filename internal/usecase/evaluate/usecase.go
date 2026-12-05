@@ -41,7 +41,11 @@ func (u *UseCase) Evaluate(ctx context.Context, application models.Application) 
 		ApplicantID:   application.ApplicantID,
 		Result:        result,
 	}
-	if err := u.history.Save(ctx, evaluation); err != nil {
+
+	saveCtx, cancelSave := context.WithTimeout(ctx, historyWriteTimeout)
+	defer cancelSave()
+
+	if err := u.history.Save(saveCtx, evaluation); err != nil {
 		return models.Result{}, fmt.Errorf("%w: %w", ErrSaveEvaluation, err)
 	}
 
