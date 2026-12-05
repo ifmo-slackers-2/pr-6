@@ -13,3 +13,7 @@ type CreditScore interface {
 type DecisionService interface {
 	Evaluate(application models.Application, credit models.CreditInfo) models.Result
 }
+
+type History interface {
+	Save(ctx context.Context, evaluation models.Evaluation) error
+}

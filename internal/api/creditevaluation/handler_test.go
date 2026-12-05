@@ -33,6 +33,18 @@ func (f creditScoreFunc) GetCreditInfo(ctx context.Context, applicantID string) 
 	return f(ctx, applicantID)
 }
 
+type historyFunc func(context.Context, models.Evaluation) error
+
+func (f historyFunc) Save(ctx context.Context, evaluation models.Evaluation) error {
+	return f(ctx, evaluation)
+}
+
+func newHandler(lookup creditScoreFunc, timeout time.Duration) http.Handler {
+	history := historyFunc(func(context.Context, models.Evaluation) error { return nil })
+
+	return creditevaluation.NewHandler(evaluate.New(lookup, creditdecision.Service{}, history, timeout))
+}
+
 func TestEvaluationAPI(t *testing.T) {
 	t.Run("a1_approves_and_returns_same_decision_on_repeat", func(t *testing.T) {
 		var lookedUp []string
@@ -42,7 +54,7 @@ func TestEvaluationAPI(t *testing.T) {
 			return models.CreditInfo{CreditScore: 600}, nil
 		})
 
-		handler := creditevaluation.NewHandler(evaluate.New(lookup, creditdecision.Service{}, time.Second))
+		handler := newHandler(lookup, time.Second)
 		for range 2 {
 			assertDecision(t, submit(t.Context(), handler, validApplication), models.Approved, []models.Reason{})
 		}
@@ -67,7 +79,7 @@ func TestEvaluationAPI(t *testing.T) {
 				lookup := creditScoreFunc(func(context.Context, string) (models.CreditInfo, error) {
 					return tc.info, nil
 				})
-				handler := creditevaluation.NewHandler(evaluate.New(lookup, creditdecision.Service{}, time.Second))
+				handler := newHandler(lookup, time.Second)
 				assertDecision(t, submit(t.Context(), handler, validApplication), models.Rejected, tc.reasons)
 			})
 		}
@@ -78,7 +90,7 @@ func TestEvaluationAPI(t *testing.T) {
 			t.Fatal("credit score lookup called for an invalid request")
 			return models.CreditInfo{}, nil
 		})
-		handler := creditevaluation.NewHandler(evaluate.New(lookup, creditdecision.Service{}, time.Second))
+		handler := newHandler(lookup, time.Second)
 		body := strings.Replace(validApplication, `"age": 35,`, "", 1)
 
 		assertError(t, submit(t.Context(), handler, body), http.StatusBadRequest)
@@ -88,7 +100,7 @@ func TestEvaluationAPI(t *testing.T) {
 		lookup := creditScoreFunc(func(context.Context, string) (models.CreditInfo, error) {
 			return models.CreditInfo{}, context.DeadlineExceeded
 		})
-		handler := creditevaluation.NewHandler(evaluate.New(lookup, creditdecision.Service{}, time.Second))
+		handler := newHandler(lookup, time.Second)
 		assertError(t, submit(t.Context(), handler, validApplication), http.StatusGatewayTimeout)
 	})
 
@@ -107,7 +119,7 @@ func TestEvaluationAPI(t *testing.T) {
 
 			return models.CreditInfo{}, ctx.Err()
 		})
-		handler := creditevaluation.NewHandler(evaluate.New(lookup, creditdecision.Service{}, 20*time.Millisecond))
+		handler := newHandler(lookup, 20*time.Millisecond)
 		assertError(t, submit(ctx, handler, validApplication), http.StatusGatewayTimeout)
 	})
 
@@ -115,15 +127,36 @@ func TestEvaluationAPI(t *testing.T) {
 		lookup := creditScoreFunc(func(context.Context, string) (models.CreditInfo, error) {
 			return models.CreditInfo{}, errors.New("credit score unavailable")
 		})
-		handler := creditevaluation.NewHandler(evaluate.New(lookup, creditdecision.Service{}, time.Second))
+		handler := newHandler(lookup, time.Second)
 		assertError(t, submit(t.Context(), handler, validApplication), http.StatusBadGateway)
+	})
+
+	t.Run("enforces_history_write_deadline_and_returns_internal_error", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+
+		requestDeadline, _ := ctx.Deadline()
+		lookup := creditScoreFunc(func(context.Context, string) (models.CreditInfo, error) {
+			return models.CreditInfo{CreditScore: 600}, nil
+		})
+		history := historyFunc(func(ctx context.Context, _ models.Evaluation) error {
+			deadline, ok := ctx.Deadline()
+			if !ok || !deadline.Before(requestDeadline) {
+				t.Fatal("history write has no dedicated deadline")
+			}
+
+			return context.DeadlineExceeded
+		})
+
+		handler := creditevaluation.NewHandler(evaluate.New(lookup, creditdecision.Service{}, history, time.Second))
+		assertError(t, submit(ctx, handler, validApplication), http.StatusInternalServerError)
 	})
 
 	t.Run("passes_explicit_zero_values_to_domain_rules", func(t *testing.T) {
 		lookup := creditScoreFunc(func(context.Context, string) (models.CreditInfo, error) {
 			return models.CreditInfo{CreditScore: 600}, nil
 		})
-		handler := creditevaluation.NewHandler(evaluate.New(lookup, creditdecision.Service{}, time.Second))
+		handler := newHandler(lookup, time.Second)
 		body := strings.Replace(validApplication, `"age": 35`, `"age": 0`, 1)
 		body = strings.Replace(body, `"requestedAmount": 100000`, `"requestedAmount": 0`, 1)
 
@@ -146,7 +179,7 @@ func TestEvaluationAPI(t *testing.T) {
 				lookup := creditScoreFunc(func(context.Context, string) (models.CreditInfo, error) {
 					return models.CreditInfo{}, errors.New("credit score lookup called for an invalid request")
 				})
-				handler := creditevaluation.NewHandler(evaluate.New(lookup, creditdecision.Service{}, time.Second))
+				handler := newHandler(lookup, time.Second)
 
 				assertError(t, submit(t.Context(), handler, tc.body), http.StatusBadRequest)
 			})

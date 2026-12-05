@@ -1,18 +1,19 @@
 package main
 
 import (
+	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
-	"github.com/ifmo-slackers-2/pr-6/internal/api/creditevaluation"
-	"github.com/ifmo-slackers-2/pr-6/internal/client/creditscore"
-	"github.com/ifmo-slackers-2/pr-6/internal/service/creditdecision"
-	"github.com/ifmo-slackers-2/pr-6/internal/usecase/evaluate"
+	"github.com/ifmo-slackers-2/pr-6/internal/app"
 )
 
 func main() {
@@ -23,6 +24,24 @@ func main() {
 }
 
 func run() error {
+	databaseURL := os.Getenv("DATABASE_URL")
+	if databaseURL == "" {
+		return errors.New("DATABASE_URL is required")
+	}
+
+	dbCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	db, err := pgxpool.New(dbCtx, databaseURL)
+	if err != nil {
+		return fmt.Errorf("configure PostgreSQL: %w", err)
+	}
+	defer db.Close()
+
+	if err := db.Ping(dbCtx); err != nil {
+		return fmt.Errorf("connect to PostgreSQL: %w", err)
+	}
+
 	creditScoreAddr := os.Getenv("CREDIT_SCORE_ADDR")
 	if creditScoreAddr == "" {
 		creditScoreAddr = "127.0.0.1:50051"
@@ -43,10 +62,9 @@ func run() error {
 		}
 	}()
 
-	evaluator := evaluate.New(creditscore.New(conn), creditdecision.Service{}, 2*time.Second)
 	server := &http.Server{
 		Addr:              httpAddr,
-		Handler:           creditevaluation.NewHandler(evaluator),
+		Handler:           app.NewHandler(db, conn),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      10 * time.Second,

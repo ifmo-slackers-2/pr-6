@@ -1,8 +1,10 @@
 GO ?= go
 GOLANGCI_LINT ?= golangci-lint
 BUF ?= buf
+DOCKER ?= docker
+TEST_DATABASE_URL ?= postgres://pr6:pr6@127.0.0.1:55432/pr6?sslmode=disable
 
-.PHONY: check build run test test-unit test-api test-contract test-race fmt lint lint-fix proto proto-lint
+.PHONY: check build run test test-unit test-api test-contract test-system test-race db-up db-down migrate fmt lint lint-fix proto proto-lint
 
 check: lint proto-lint test
 
@@ -24,8 +26,20 @@ test-api:
 test-contract:
 	$(GO) test -count=1 ./internal/client/creditscore
 
+test-system:
+	TEST_DATABASE_URL="$(TEST_DATABASE_URL)" $(GO) test -tags=system -count=1 ./tests/system
+
 test-race:
 	$(GO) test -race -count=1 ./...
+
+db-up:
+	$(DOCKER) compose up -d --wait postgres
+
+db-down:
+	$(DOCKER) compose down
+
+migrate:
+	$(DOCKER) compose run --rm -T migrate
 
 fmt:
 	$(GOLANGCI_LINT) fmt ./...

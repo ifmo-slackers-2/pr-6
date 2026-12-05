@@ -1,0 +1,41 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: pr6
+      POSTGRES_USER: pr6
+      POSTGRES_PASSWORD: pr6
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "pr6", "-d", "pr6"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  migrate:
+    image: postgres:17-alpine
+    environment:
+      PGPASSWORD: pr6
+    volumes:
+      - ./migrations/001_create_evaluation_history.sql:/migrations/001_create_evaluation_history.sql:ro
+    command: ["psql", "-h", "postgres", "-U", "pr6", "-d", "pr6", "-v", "ON_ERROR_STOP=1", "--single-transaction", "-f", "/migrations/001_create_evaluation_history.sql"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgres://pr6:pr6@postgres:5432/pr6?sslmode=disable
+      CREDIT_SCORE_ADDR: "${CREDIT_SCORE_ADDR:-host.docker.internal:50051}"
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  postgres_data:
