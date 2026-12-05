@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package creditscore.v1;
+
+option go_package = "github.com/ifmo-slackers-2/pr-6/internal/generated/creditscore/v1;creditscorev1";
+
+service CreditScoreService {
+  rpc GetCreditInfo(GetCreditInfoRequest) returns (GetCreditInfoResponse);
+}
+
+message GetCreditInfoRequest {
+  string applicant_id = 1;
+}
+
+message GetCreditInfoResponse {
+  string applicant_id = 1;
+  optional int32 credit_score = 2;
+  optional bool has_overdue_debt = 3;
+}
