@@ -18,5 +18,21 @@ func New(conn grpc.ClientConnInterface) *Client {
 }
 
 func (c *Client) GetCreditInfo(ctx context.Context, applicantID string) (models.CreditInfo, error) {
-	return models.CreditInfo{}, nil
+	response, err := c.rpc.GetCreditInfo(ctx, &creditscorev1.GetCreditInfoRequest{ApplicantId: applicantID})
+	if err != nil {
+		return models.CreditInfo{}, lookupError(err)
+	}
+
+	if response == nil || response.CreditScore == nil || response.HasOverdueDebt == nil {
+		return models.CreditInfo{}, errIncompleteResponse
+	}
+
+	if response.GetApplicantId() != applicantID {
+		return models.CreditInfo{}, errDifferentApplicant
+	}
+
+	return models.CreditInfo{
+		CreditScore:    int(response.GetCreditScore()),
+		HasOverdueDebt: response.GetHasOverdueDebt(),
+	}, nil
 }
