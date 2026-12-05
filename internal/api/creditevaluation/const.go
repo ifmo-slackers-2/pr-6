@@ -11,4 +11,5 @@ const (
 	missingApplicationData = "applicationId, applicantId, age, monthlyIncome and requestedAmount are required"
 	creditScoreTimeout     = "credit score service timed out"
 	creditScoreFailure     = "credit score service failed"
+	historyFailure         = "could not save credit evaluation"
 )

@@ -41,7 +41,7 @@ func NewHandler(evaluator Evaluator) http.Handler {
 
 		result, err := evaluator.Evaluate(r.Context(), application)
 		if err != nil {
-			writeEvaluationError(w, err)
+			writeEvaluationError(r.Context(), w, err)
 			return
 		}
 

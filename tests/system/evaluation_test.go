@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
@@ -20,6 +21,7 @@ import (
 	"github.com/ifmo-slackers-2/pr-6/internal/api/creditevaluation"
 	"github.com/ifmo-slackers-2/pr-6/internal/client/creditscore"
 	creditscorev1 "github.com/ifmo-slackers-2/pr-6/internal/generated/creditscore/v1"
+	"github.com/ifmo-slackers-2/pr-6/internal/repository/evaluationhistory"
 	"github.com/ifmo-slackers-2/pr-6/internal/service/creditdecision"
 	"github.com/ifmo-slackers-2/pr-6/internal/usecase/evaluate"
 	creditstub "github.com/ifmo-slackers-2/pr-6/pkg/testutil/creditscore"
@@ -39,7 +41,7 @@ func TestEvaluationHistory(t *testing.T) {
 	t.Run("s1_stores_approval", func(t *testing.T) {
 		const applicationID = "application-s1"
 
-		server := openAPI(t, func() (int32, error) { return 600, nil })
+		server := openAPI(t, db, func() (int32, error) { return 600, nil })
 		code, reply := submitEvaluation(t, server, applicationID)
 		assertDecision(t, code, reply, "APPROVED", []string{})
 
@@ -51,7 +53,7 @@ func TestEvaluationHistory(t *testing.T) {
 	t.Run("s2_stores_rejection_with_reasons", func(t *testing.T) {
 		const applicationID = "application-s2"
 
-		server := openAPI(t, func() (int32, error) { return 599, nil })
+		server := openAPI(t, db, func() (int32, error) { return 599, nil })
 		code, reply := submitEvaluation(t, server, applicationID)
 		assertDecision(t, code, reply, "REJECTED", []string{"LOW_CREDIT_SCORE"})
 
@@ -63,7 +65,7 @@ func TestEvaluationHistory(t *testing.T) {
 	t.Run("s3_does_not_store_a_timed_out_evaluation", func(t *testing.T) {
 		const applicationID = "application-s3"
 
-		server := openAPI(t, func() (int32, error) {
+		server := openAPI(t, db, func() (int32, error) {
 			return 0, status.Error(codes.DeadlineExceeded, "credit score timeout")
 		})
 		before := readHistory(t, db, applicationID)
@@ -82,7 +84,7 @@ func TestEvaluationHistory(t *testing.T) {
 		var score atomic.Int32
 		score.Store(600)
 
-		server := openAPI(t, func() (int32, error) { return score.Load(), nil })
+		server := openAPI(t, db, func() (int32, error) { return score.Load(), nil })
 
 		code, reply := submitEvaluation(t, server, applicationID)
 		assertDecision(t, code, reply, "APPROVED", []string{})
@@ -98,7 +100,7 @@ func TestEvaluationHistory(t *testing.T) {
 	})
 }
 
-func openAPI(t *testing.T, score func() (int32, error)) *httptest.Server {
+func openAPI(t *testing.T, db *pgxpool.Pool, score func() (int32, error)) *httptest.Server {
 	t.Helper()
 
 	conn := creditstub.Open(t, func(_ context.Context, req *creditscorev1.GetCreditInfoRequest) (*creditscorev1.GetCreditInfoResponse, error) {
@@ -114,7 +116,7 @@ func openAPI(t *testing.T, score func() (int32, error)) *httptest.Server {
 		}, nil
 	})
 
-	useCase := evaluate.New(creditscore.New(conn), creditdecision.Service{}, 2*time.Second)
+	useCase := evaluate.New(creditscore.New(conn), creditdecision.Service{}, evaluationhistory.New(db), 2*time.Second)
 	server := httptest.NewServer(creditevaluation.NewHandler(useCase))
 	t.Cleanup(server.Close)
 
