@@ -20,11 +20,13 @@ func Evaluate(application models.Application, credit models.CreditInfo) models.R
 	}
 	if application.RequestedAmount <= 0 {
 		reasons = append(reasons, models.InvalidAmount)
-	} else {
-		requiredIncome := 1 + (application.RequestedAmount-1)/maxIncomeMonths
-		if application.MonthlyIncome < requiredIncome {
-			reasons = append(reasons, models.AmountTooHigh)
-		}
+	}
+	requiredIncome := application.RequestedAmount / maxIncomeMonths
+	if application.RequestedAmount%maxIncomeMonths > 0 {
+		requiredIncome++
+	}
+	if application.MonthlyIncome < requiredIncome {
+		reasons = append(reasons, models.AmountTooHigh)
 	}
 	if credit.CreditScore < minCreditScore {
 		reasons = append(reasons, models.LowCreditScore)

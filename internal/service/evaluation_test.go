@@ -37,6 +37,33 @@ func TestEvaluate(t *testing.T) {
 		{"smallest positive amount", func(a *models.Application, _ *models.CreditInfo) { a.RequestedAmount = 1 }, models.Approved, []models.Reason{}},
 		{"amount at limit", func(a *models.Application, _ *models.CreditInfo) { a.RequestedAmount = 360000 }, models.Approved, []models.Reason{}},
 		{"amount above limit", func(a *models.Application, _ *models.CreditInfo) { a.RequestedAmount = 360001 }, models.Rejected, []models.Reason{models.AmountTooHigh}},
+		{
+			name: "zero amount exceeds negative income limit",
+			change: func(a *models.Application, _ *models.CreditInfo) {
+				a.MonthlyIncome = -1
+				a.RequestedAmount = 0
+			},
+			decision: models.Rejected,
+			reasons:  []models.Reason{models.IncomeTooLow, models.InvalidAmount, models.AmountTooHigh},
+		},
+		{
+			name: "negative amount at negative income limit",
+			change: func(a *models.Application, _ *models.CreditInfo) {
+				a.MonthlyIncome = -1
+				a.RequestedAmount = -12
+			},
+			decision: models.Rejected,
+			reasons:  []models.Reason{models.IncomeTooLow, models.InvalidAmount},
+		},
+		{
+			name: "negative amount exceeds negative income limit",
+			change: func(a *models.Application, _ *models.CreditInfo) {
+				a.MonthlyIncome = -1
+				a.RequestedAmount = -11
+			},
+			decision: models.Rejected,
+			reasons:  []models.Reason{models.IncomeTooLow, models.InvalidAmount, models.AmountTooHigh},
+		},
 		{"score below minimum", func(_ *models.Application, c *models.CreditInfo) { c.CreditScore = 599 }, models.Rejected, []models.Reason{models.LowCreditScore}},
 		{"score at minimum", func(_ *models.Application, c *models.CreditInfo) { c.CreditScore = 600 }, models.Approved, []models.Reason{}},
 		{"overdue debt", func(_ *models.Application, c *models.CreditInfo) { c.HasOverdueDebt = true }, models.Rejected, []models.Reason{models.OverdueDebt}},
