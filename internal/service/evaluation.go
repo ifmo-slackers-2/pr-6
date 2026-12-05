@@ -1,10 +1,6 @@
 package service
 
-import (
-	"math"
-
-	"github.com/ifmo-slackers-2/pr-6/internal/models"
-)
+import "github.com/ifmo-slackers-2/pr-6/internal/models"
 
 const (
 	minAge          = 21
@@ -24,10 +20,11 @@ func Evaluate(application models.Application, credit models.CreditInfo) models.R
 	}
 	if application.RequestedAmount <= 0 {
 		reasons = append(reasons, models.InvalidAmount)
-	} else if application.MonthlyIncome <= 0 ||
-		(application.MonthlyIncome <= math.MaxInt64/maxIncomeMonths &&
-			application.RequestedAmount > maxIncomeMonths*application.MonthlyIncome) {
-		reasons = append(reasons, models.AmountTooHigh)
+	} else {
+		requiredIncome := 1 + (application.RequestedAmount-1)/maxIncomeMonths
+		if application.MonthlyIncome < requiredIncome {
+			reasons = append(reasons, models.AmountTooHigh)
+		}
 	}
 	if credit.CreditScore < minCreditScore {
 		reasons = append(reasons, models.LowCreditScore)
