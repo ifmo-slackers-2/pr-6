@@ -1,9 +1,7 @@
 package creditevaluation
 
 import (
-	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -57,17 +55,4 @@ func writeJSON(w http.ResponseWriter, code int, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
 	_ = json.NewEncoder(w).Encode(body)
-}
-
-func writeEvaluationError(w http.ResponseWriter, err error) {
-	if errors.Is(err, context.DeadlineExceeded) {
-		writeError(w, http.StatusGatewayTimeout, creditScoreTimeout)
-		return
-	}
-
-	writeError(w, http.StatusBadGateway, creditScoreFailure)
-}
-
-func writeError(w http.ResponseWriter, code int, message string) {
-	writeJSON(w, code, errorResponse{Error: message})
 }
