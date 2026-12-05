@@ -39,7 +39,7 @@ db-down:
 	$(DOCKER) compose down
 
 migrate:
-	$(DOCKER) compose exec -T postgres psql -U pr6 -d pr6 -v ON_ERROR_STOP=1 --single-transaction -f - < migrations/001_create_evaluation_history.sql
+	$(DOCKER) compose run --rm -T migrate
 
 fmt:
 	$(GOLANGCI_LINT) fmt ./...
